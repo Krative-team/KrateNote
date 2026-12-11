@@ -1,288 +1,372 @@
-const token = localStorage.getItem('k_token');
-const user = JSON.parse(localStorage.getItem('k_user')||'null');
-if(!token || !user){ location.href='login.html'; }
-const currentFolder = localStorage.getItem('k_current_folder');
-const currentSubject = localStorage.getItem('k_current_subject');
-if(!currentFolder || !currentSubject){ location.href='select.html'; }
-document.getElementById('ctxFolder').textContent=currentFolder;
-document.getElementById('ctxSubject').textContent=currentSubject;
-document.getElementById('changeCtxBtn').addEventListener('click',()=>{ location.href='select.html'; });
-if(user){
-  document.getElementById('userInfo').style.display='inline-flex';
-  document.getElementById('userNameText').textContent=user.name;
-  document.getElementById('logoutName').textContent=user.name;
-  document.getElementById('logoutEmail').textContent=user.email;
-  document.getElementById('deleteAccountName').textContent=user.name;
-  document.getElementById('deleteAccountEmail').textContent=user.email;
-}
-const logoutModal=document.getElementById('logoutModal');
-document.getElementById('logoutBtn').addEventListener('click',()=>{ logoutModal.style.display='flex'; });
-document.getElementById('logoutCancel').addEventListener('click',()=>{ logoutModal.style.display='none'; });
-document.getElementById('logoutConfirm').addEventListener('click',()=>{ localStorage.removeItem('k_token'); localStorage.removeItem('k_user'); location.href='login.html'; });
-logoutModal.addEventListener('click',(e)=>{ if(e.target===logoutModal) logoutModal.style.display='none'; });
-const deleteAccountModal=document.getElementById('deleteAccountModal');
-document.getElementById('deleteAccountBtn').addEventListener('click',()=>{
-  document.getElementById('deleteAccountName').textContent=user?.name||'';
-  document.getElementById('deleteAccountEmail').textContent=user?.email||'';
-  document.getElementById('deleteAccountNotesCount').textContent=notes.length;
-  deleteAccountModal.style.display='flex';
-});
-document.getElementById('deleteAccountCancel').addEventListener('click',()=>{ deleteAccountModal.style.display='none'; });
-deleteAccountModal.addEventListener('click',(e)=>{ if(e.target===deleteAccountModal) deleteAccountModal.style.display='none'; });
-document.getElementById('deleteAccountConfirm').addEventListener('click',async()=>{
-  const btn=document.getElementById('deleteAccountConfirm');
-  btn.disabled=true; btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Deleting...';
-  const email=user?.email||'guest';
-  try{
-    const base=(settings && settings.serverUrl ? settings.serverUrl : 'https://kratenote-1.onrender.com').replace(/\/$/,'');
-    await fetch(base+'/delete-account',{method:'DELETE',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({email:email})});
-  }catch(e){}
-  try{ speechSynthesis.cancel(); }catch(e){}
-  const keysToRemove=['k_token','k_user','k_current_folder','k_current_subject','k_settings','k_theme','k_voice_choice','k_notes','k_notes_'+email,'k_last_sync'];
-  keysToRemove.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-  try{ Object.keys(localStorage).forEach(k=>{ if(k.indexOf('k_notes_')===0) localStorage.removeItem(k); }); }catch(e){}
-  location.href='login.html';
-});
-const LANGS=[{code:'auto',name:'Auto',flag:'🌐',tts:'en-US'},{code:'en',name:'English',flag:'🇬🇧',tts:'en-US'},{code:'pcm',name:'Pidgin',flag:'🇳🇬',tts:'en-NG'},{code:'ibb',name:'Ibibio',flag:'🇳🇬',tts:'en-NG'},{code:'efi',name:'Efik',flag:'🇳🇬',tts:'en-NG'},{code:'ha',name:'Hausa',flag:'🇳🇬',tts:'ha-NG'},{code:'yo',name:'Yoruba',flag:'🇳🇬',tts:'yo-NG'},{code:'ig',name:'Igbo',flag:'🇳🇬',tts:'ig-NG'},{code:'fr',name:'French',flag:'🇫🇷',tts:'fr-FR'},{code:'es',name:'Spanish',flag:'🇪🇸',tts:'es-ES'},{code:'de',name:'German',flag:'🇩🇪',tts:'de-DE'},{code:'pt',name:'Portuguese',flag:'🇵🇹',tts:'pt-PT'},{code:'it',name:'Italian',flag:'🇮🇹',tts:'it-IT'},{code:'nl',name:'Dutch',flag:'🇳🇱',tts:'nl-NL'},{code:'ar',name:'Arabic',flag:'🇸🇦',tts:'ar-SA'},{code:'zh',name:'Chinese',flag:'🇨🇳',tts:'zh-CN'},{code:'ja',name:'Japanese',flag:'🇯🇵',tts:'ja-JP'},{code:'ko',name:'Korean',flag:'🇰🇷',tts:'ko-KR'},{code:'ru',name:'Russian',flag:'🇷🇺',tts:'ru-RU'},{code:'hi',name:'Hindi',flag:'🇮🇳',tts:'hi-IN'},{code:'sw',name:'Swahili',flag:'🇰🇪',tts:'sw-KE'},{code:'zu',name:'Zulu',flag:'🇿🇦',tts:'zu-ZA'},{code:'am',name:'Amharic',flag:'🇪🇹',tts:'am-ET'},{code:'tr',name:'Turkish',flag:'🇹🇷',tts:'tr-TR'},{code:'el',name:'Greek',flag:'🇬🇷',tts:'el-GR'},{code:'he',name:'Hebrew',flag:'🇮🇱',tts:'he-IL'},{code:'sv',name:'Swedish',flag:'🇸🇪',tts:'sv-SE'},{code:'no',name:'Norwegian',flag:'🇳🇴',tts:'nb-NO'},{code:'pl',name:'Polish',flag:'🇵🇱',tts:'pl-PL'},{code:'id',name:'Indonesian',flag:'🇮🇩',tts:'id-ID'},{code:'th',name:'Thai',flag:'🇹🇭',tts:'th-TH'}];
-const FOLDERS={School:{icon:'fa-graduation-cap',bg:'#e0e7ff',c:'#3730a3'},Work:{icon:'fa-briefcase',bg:'#dbeafe',c:'#1e40af'},Church:{icon:'fa-church',bg:'#fef3c7',c:'#92400e'},Personal:{icon:'fa-user',bg:'#fce7f3',c:'#9d174d'},Business:{icon:'fa-chart-line',bg:'#dcfce7',c:'#166534'},General:{icon:'fa-folder',bg:'#eee',c:'#333'}};
-const TEMPLATES={
-  blank:{title:'',text:''},
-  meeting:{title:'Meeting - ',text:'Date:\nAttendees:\n\nAgenda:\n1. \n2. \n\nDecisions:\n- \n\nAction Items:\n- '},
-  class:{title:'Class - ',text:'Topic:\nLecturer:\n\nKey Points:\n1. \n2. \n3. \n\nQuestions:\n- \n\nAssignment:\n- '},
-  sermon:{title:'Sermon - ',text:'Text:\nTheme:\n\nMain Points:\n1. \n2. \n3. \n\nApplication:\n- \n\nPrayer:\n'},
-  business:{title:'Business Idea - ',text:'Idea:\nProblem:\nSolution:\n\nTarget Customer:\n\nHow it makes money:\n\nNext Steps:\n1. \n2. '},
-  journal:{title:'Journal - '+new Date().toLocaleDateString(),text:'Today I feel...\n\nGrateful for:\n- \n\nWhat happened today:\n\nTomorrow I will:\n'},
-  idea:{title:'Idea - ',text:'Idea:\n\nWhy it matters:\n\nHow to start:\n1. \n'}
-};
-const PIDGIN_WORDS=['wetin','abeg','na wa','e don do','how far','shebi','wahala','na so','jollof','gbese','omo','ehen','sef','dey','don','go','make','no wahala','chop','sabi','waka','gist','japa','yawa','e choke','na im','wetin dey','e be like','bros','sis','oga','madam','nawa','e don cast','e don set','how e be','you sabi','i sabi','we go','make we','no vex','e sweet','e pain','e hard','e soft','baba','mama','pikin','chop','sleep','waka','come','give','take','see','hear','talk','yarn'];
-const IBIBIO_WORDS=['idem mfo','idem mmi','mmesiere','sosongo','yak','mfin','nwed','eti','ufok','mma','ete','ndo','mfon','abasi','ekpo','ima','mkpo','utuen','ukot','ubok','esit','idem','mfon o','okom','nne','nna','afia','mbok','ekam','edem','owo','adaha','ukana','mbo','idia','nno','eno','ami','afo','enyene','mmong','nsido','ukem','itie','isong','ufan','mbem','ekpe','mkpa','mbiet','ukod','nsuk','ntak','afia','mme','mbok','sosongo','mmesiere'];
-const EFIK_WORDS=['sosongho','sosong ho','mbre','ekom','akam','ndito','ubok','esen','ibom','ekpo','idem mfo','idem mmi','mmesiere','mfon','ndo','abasi','ufok','mma','ete','afia','mbok','ekam','edem','owo','mbo','idia','nno','eno','ami','afo','enyene','mmong','nsido','ukem','itie','isong','ufan','mbem','ekpe','mkpa','mbiet','ukod','nsuk','ntak','mme','mbok','sosongho','mmesiere','efi','efik','calabar','akwa','mbre','okom','nne','nna','yak','mfin','nwed','eti','mkpo','utuen','ukot','esit'];
-const EFIK_STRONG=['sosongho','mbre','ekom','akam','efik','calabar','ibom'];
-const PIDGIN_MAP=[['how are you','how you dey'],['how are you doing','how you dey'],['what is happening','wetin dey happen'],['what happened','wetin happen'],['i am going','i dey go'],['i am coming','i dey come'],['i don\'t know','i no sabi'],['i do not know','i no sabi'],['i know','i sabi'],['please','abeg'],['thank you','thank you, e sweet me'],['thank you very much','thank you well well'],['good morning','good morning, how you dey'],['good afternoon','good afternoon'],['good evening','good evening'],['it is good','e good'],['it is very good','e good well well'],['it is difficult','e hard'],['it is easy','e easy'],['i am tired','i don tire'],['i am hungry','hunger dey catch me'],['i am happy','i dey happy, my belle sweet me'],['let us go','make we go'],['let\'s go','make we go'],['come here','come here abeg'],['go away','comot for here'],['do not worry','no worry, no wahala'],['don\'t worry','no worry'],['no problem','no wahala'],['everything is fine','everything don set'],['what do you want','wetin you want'],['where are you','where you dey'],['where are you going','where you dey go'],['i want','i want'],['i need','i need'],['money','money'],['my friend','my guy'],['my brother','my bro'],['my sister','my sis'],['understand','sabi'],['do you understand','you sabi?'],['i understand','i sabi'],['listen','make you hear'],['look','make you see'],['speak','talk'],['talk to me','yarn me'],['i love you','i love you well well'],['god bless you','god go bless you'],['well done','well done, you try'],['congratulations','congrats, e sweet me'],['i am sorry','abeg, no vex'],['sorry','sorry, abeg no vex'],['yes','yes na'],['no','no, e no be so'],['maybe','e fit be'],['tomorrow','tomorrow'],['today','today'],['yesterday','yesterday'],['now','now now'],['later','later'],['quickly','quick quick'],['slowly','small small'],['big','big'],['small','small'],['good','good'],['bad','bad, e no good'],['beautiful','fine well well'],['meeting','meeting'],['class','class'],['church','church'],['school','school'],['work','work'],['business','business'],['idea','idea'],['food','chop'],['eat','chop'],['drink','drink'],['sleep','sleep'],['go to sleep','go sleep'],['wake up','wake up'],['i will come','i go come'],['i will go','i go go'],['we will see','we go see'],['it will happen','e go happen'],['very well','gan']];
-const IBIBIO_MAP=[['how are you','Idem mfo?'],['how are you doing','Idem mfo?'],['i am fine','Idem mmi mfon'],['i am good','Idem mmi mfon'],['i am happy','Idem mmi mfon, esit mmi anam'],['thank you','Sosongo'],['thank you very much','Sosongo ke idem'],['thank you so much','Sosongo ke idem'],['good morning','Mmesiere emem'],['good afternoon','Mmesiere uwem'],['good evening','Mmesiere mbubreyo'],['welcome','Nno, yak abasi'],['come here','Di mi'],['come','Di'],['go','Ka'],['go away','Ka ke mbok'],['where are you','Afo amie?'],['where are you going','Afo aka ke meme?'],['what is your name','Enyin mfo edi nso?'],['my name is','Enyin mmi edi'],['i love you','Nma fi'],['i like you','Nma fi'],['god bless you','Abasi odiong fi'],['god bless','Abasi odiong'],['please','Mbok'],['sorry','Mbok, ku ndo'],['i am sorry','Mbok, ku ndo'],['do not worry','Ku ndo'],['don\'t worry','Ku ndo'],['no problem','Idiagha'],['yes','Ee'],['no','Mba'],['maybe','Ekemekeme'],['today','Mfin'],['tomorrow','Uwak'],['yesterday','Nwed'],['now','Nsin'],['later','Ekem'],['money','Okuk'],['food','Udia'],['water','Mmiong'],['eat','Dia'],['drink','Nwong'],['sleep','Diana'],['go to sleep','Ka dia nna'],['wake up','Yakka'],['house','Ufok'],['home','Ufok'],['mother','Mma'],['father','Ete'],['my mother','Mma mmi'],['my father','Ete mmi'],['friend','Ufan'],['my friend','Ufan mmi'],['brother','Ete mmi'],['sister','Ete mmi'],['child','Eyen'],['children','Nditọ'],['man','Eren'],['woman','Mmon'],['big','Ikpong'],['small','Ntịn'],['good','Mfon'],['bad','Idiọk'],['beautiful','Mfon ke idem'],['church','Ufok Abasi'],['school','Ufok nwed'],['work','Utom'],['meeting','Mbono'],['class','Nwed'],['business','Utom'],['idea','Idem'],['understand','Ukot'],['do you understand','Afo ukot?'],['i understand','Mukot'],['i do not understand','Ndukotke'],['listen','Kop'],['look','Se'],['speak','Sio'],['talk','Sio'],['talk to me','Sio ye ami'],['well done','Afo anam mfon'],['congratulations','Sosongo, Abasi odiong fi'],['i am tired','Idem mmi amaha'],['i am hungry','Ukara anam mi'],['it is good','O mfon'],['it is very good','O mfon ke idem'],['everything is fine','Afia amanam'],['what do you want','Nso afo oyom?'],['i want','Nyom'],['i need','Nyom'],['let us go','Yak ika'],['let\'s go','Yak ika'],['we will see','Iya ikot'],['it will happen','Eye nam']];
-const EFIK_MAP=[['how are you','Idem mfo?'],['how are you doing','Idem mfo?'],['i am fine','Idem mmi mfon'],['i am good','Idem mmi mfon'],['i am happy','Idem mmi mfon, esit mmi anam'],['thank you','Sosongho'],['thank you very much','Sosongho ke idem'],['thank you so much','Sosongho ke idem'],['good morning','Mmesiere emem'],['good afternoon','Mmesiere uwem'],['good evening','Mmesiere mbubreyo'],['welcome','Nno, yak Abasi'],['come here','Di mi'],['come','Di'],['go','Ka'],['go away','Ka ke mbok'],['where are you','Afo amie?'],['where are you going','Afo aka ke meme?'],['what is your name','Enyin mfo edi nso?'],['my name is','Enyin mmi edi'],['i love you','Nma fi'],['i like you','Nma fi'],['god bless you','Abasi odiong fi'],['god bless','Abasi odiong'],['please','Mbok'],['sorry','Mbok, ku ndo'],['i am sorry','Mbok, ku ndo'],['do not worry','Ku ndo'],['don\'t worry','Ku ndo'],['no problem','Idiagha'],['yes','Ee'],['no','Mba'],['maybe','Ekemekeme'],['today','Mfin'],['tomorrow','Uwak'],['yesterday','Nwed'],['now','Nsin'],['later','Ekem'],['money','Okuk'],['food','Udia'],['water','Mmiong'],['eat','Dia'],['drink','Nwong'],['sleep','Diana'],['go to sleep','Ka dia nna'],['wake up','Yakka'],['house','Ufok'],['home','Ufok'],['mother','Mma'],['father','Ete'],['my mother','Mma mmi'],['my father','Ete mmi'],['friend','Ufan'],['my friend','Ufan mmi'],['brother','Ete mmi'],['sister','Ete mmi'],['child','Eyen'],['children','Ndito'],['man','Eren'],['woman','Mmon'],['big','Ikpong'],['small','Ntin'],['good','Mfon'],['bad','Idiok'],['beautiful','Mfon ke idem'],['church','Ufok Abasi'],['school','Ufok nwed'],['work','Utom'],['meeting','Mbono'],['class','Nwed'],['business','Utom'],['idea','Idem'],['understand','Ukot'],['do you understand','Afo ukot?'],['i understand','Mukot'],['i do not understand','Ndukotke'],['listen','Kop'],['look','Se'],['speak','Sio'],['talk','Sio'],['talk to me','Sio ye ami'],['well done','Afo anam mfon'],['congratulations','Sosongho, Abasi odiong fi'],['i am tired','Idem mmi amaha'],['i am hungry','Ukara anam mi'],['it is good','O mfon'],['it is very good','O mfon ke idem'],['everything is fine','Afia amanam'],['what do you want','Nso afo oyom?'],['i want','Nyom'],['i need','Nyom'],['let us go','Yak ika'],['let\'s go','Yak ika'],['we will see','Iya ikot'],['it will happen','Eye nam'],['calabar','Calabar']];
-function toPidgin(text){ let out=' '+String(text||'')+' '; PIDGIN_MAP.forEach(([en,pcm])=>{ const re=new RegExp('\\b'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'); out=out.replace(re,' '+pcm+' '); }); out=out.replace(/\bI am\b/gi,'I dey').replace(/\bI have\b/gi,'I get').replace(/\bYou are\b/gi,'You dey').replace(/\bWe are\b/gi,'We dey').replace(/\bThey are\b/gi,'Dem dey').replace(/\bHe is\b/gi,'E dey').replace(/\bShe is\b/gi,'E dey').replace(/\bIt is\b/gi,'E be').replace(/\bThis is\b/gi,'Na this be').replace(/\bThat is\b/gi,'Na that be').replace(/\bWhat\b/gi,'Wetin'); return out.replace(/\s+/g,' ').trim(); }
-function toIbibio(text){ let out=' '+String(text||'')+' '; IBIBIO_MAP.forEach(([en,ibb])=>{ const re=new RegExp('\\b'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'); out=out.replace(re,' '+ibb+' '); }); return out.replace(/\s+/g,' ').trim(); }
-function toEfik(text){ let out=' '+String(text||'')+' '; EFIK_MAP.forEach(([en,efi])=>{ const re=new RegExp('\\b'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'); out=out.replace(re,' '+efi+' '); }); return out.replace(/\s+/g,' ').trim(); }
-function fillLangSelects(){const opts=LANGS.map(l=>`<option value="${l.code}">${l.flag} ${l.name}</option>`).join('');const optsNoAuto=LANGS.filter(l=>l.code!=='auto').map(l=>`<option value="${l.code}">${l.flag} ${l.name}</option>`).join('');document.getElementById('speechLang').innerHTML=opts;document.getElementById('translateTo').innerHTML=optsNoAuto;document.getElementById('fromLang').innerHTML=opts;document.getElementById('toLang').innerHTML=optsNoAuto;document.getElementById('editLang').innerHTML=optsNoAuto;document.getElementById('editTranslateTo').innerHTML=optsNoAuto;}
-function detectLanguage(text){ const t=(text||'').toLowerCase(); if(!t.trim())return LANGS[0]; let efiStrong=0; EFIK_STRONG.forEach(w=>{ if(t.includes(w)) efiStrong++; }); if(efiStrong>=1) return LANGS.find(l=>l.code==='efi'); let ibbScore=0; IBIBIO_WORDS.forEach(w=>{ if(t.includes(w)) ibbScore++; }); let efiScore=0; EFIK_WORDS.forEach(w=>{ if(t.includes(w)) efiScore++; }); if(efiScore>=2 && efiScore>ibbScore) return LANGS.find(l=>l.code==='efi'); if(ibbScore>=1) return LANGS.find(l=>l.code==='ibb'); if(efiScore>=1) return LANGS.find(l=>l.code==='efi'); let pidginScore=0; PIDGIN_WORDS.forEach(w=>{ if(t.includes(w)) pidginScore++; }); if(pidginScore>=1) return LANGS.find(l=>l.code==='pcm'); if(/(sannu|ina kwana|hausa)/.test(t))return LANGS.find(l=>l.code==='ha'); if(/(bawo|kaaro|yoruba)/.test(t))return LANGS.find(l=>l.code==='yo'); if(/(kedu|ndewo|igbo)/.test(t))return LANGS.find(l=>l.code==='ig'); if(/(bonjour|merci)/.test(t))return LANGS.find(l=>l.code==='fr'); if(/(hola|gracias)/.test(t))return LANGS.find(l=>l.code==='es'); return LANGS.find(l=>l.code==='en'); }
-let isRec=false,transcript='',notes=[],editingIndex=-1,pendingDeleteIndex=-1,pendingClearAll=false,subParentIndex=-1,pendingSubParent=-1,pendingSubIndex=-1,viewerIndex=-1,viewerMainTitle='';
-let editingSubParent=-1, editingSubIndex=-1;
-let settings={dark:false,font:'17px',voiceURI:'',serverUrl:'https://kratenote-1.onrender.com',speed:0.9,pitch:1,speechLang:'auto',translateTo:'en',autoDetect:true};
-let showAll=false, searchQuery='', sortBy='newest';
-let showArchived=false;
-let syncTimer=null, isSyncing=false;
-let lastSyncAt=parseInt(localStorage.getItem('k_last_sync')||'0',10)||0;
-let lastSyncLabel='Synced';
-function newNoteId(){ try{ return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9); }catch(e){ return 'n_'+Date.now(); } }
-function ensureNoteIds(){ notes.forEach(n=>{ if(!n.id) n.id=newNoteId(); if(n.archived===undefined) n.archived=false; if(n.edited===undefined) n.edited=false; if(n.edited && !n.editedAt) n.editedAt=n.ts||Date.now(); }); }
-function isNoteEdited(n){ if(n.edited) return true; if(n.date && n.date.indexOf('(edited)')>=0) return true; if(n.editedAt) return true; return false; }
-function cleanDateStr(s){ return String(s||'').replace(' (edited)','').replace('(edited)','').trim(); }
-function timeAgo(ts){ if(!ts) return ''; const diff=Math.max(0, Date.now()-ts); const s=Math.floor(diff/1000); if(s<10) return 'just now'; if(s<60) return s+' sec ago'; const m=Math.floor(s/60); if(m<60) return m===1 ? '1 min ago' : m+' min ago'; const h=Math.floor(m/60); if(h<24) return h===1 ? '1h ago' : h+'h ago'; const d=Math.floor(h/24); if(d<7) return d===1 ? '1 day ago' : d+' days ago'; return new Date(ts).toLocaleDateString(); }
-function refreshSyncTime(){ const el=document.getElementById('syncTime'); if(!el) return; if(!lastSyncAt){ el.textContent=''; return; } el.textContent=' • '+timeAgo(lastSyncAt); }
-function setSyncStatus(txt, ok=true){ lastSyncLabel=txt; const el=document.getElementById('syncStatus'); const t=document.getElementById('syncStatusTxt'); if(!el) return; el.style.display='inline-flex'; el.style.background= ok ? '#dcfce7' : '#fef3c7'; el.style.color= ok ? '#166534' : '#92400e'; if(t) t.textContent=txt; refreshSyncTime(); }
-function markSynced(){ lastSyncAt=Date.now(); try{ localStorage.setItem('k_last_sync', String(lastSyncAt)); }catch(e){} setSyncStatus('Synced', true); }
-function saveLocalOnly(){ const userEmail = user?.email || 'guest'; localStorage.setItem('k_notes_'+userEmail,JSON.stringify(notes)); localStorage.setItem('k_settings',JSON.stringify(settings)); localStorage.setItem('k_theme', settings.dark ? 'dark' : 'light'); }
-async function pushNotesToServer(){ if(isSyncing || !token) return; isSyncing=true; setSyncStatus('Syncing...', false); try{ const base=(settings.serverUrl||'https://kratenote-1.onrender.com').replace(/\/$/,''); const res=await fetch(base+'/notes',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({notes:notes})}); if(res.ok){ markSynced(); } else { setSyncStatus('Offline - saved locally', false); } }catch(e){ setSyncStatus('Offline - saved locally', false); } isSyncing=false; }
-function scheduleSync(){ if(syncTimer) clearTimeout(syncTimer); syncTimer=setTimeout(()=>{ pushNotesToServer(); }, 1200); }
-async function pullNotesFromServer(){ if(!token) return; try{ const base=(settings.serverUrl||'https://kratenote-1.onrender.com').replace(/\/$/,''); const res=await fetch(base+'/notes',{headers:{'Authorization':'Bearer '+token}}); if(!res.ok) return; const data=await res.json(); const serverNotes=Array.isArray(data.notes)? data.notes : []; markSynced(); if(serverNotes.length===0 && notes.length>0){ await pushNotesToServer(); return; } const map=new Map(); notes.forEach(n=>{ if(n.id) map.set(n.id, n); }); serverNotes.forEach(sn=>{ if(!sn.id) sn.id=newNoteId(); if(sn.archived===undefined) sn.archived=false; if(sn.edited===undefined) sn.edited = sn.date && sn.date.indexOf('(edited)')>=0 ? true : false; if(sn.edited && !sn.editedAt) sn.editedAt=sn.ts||Date.now(); if(sn.date) sn.date=cleanDateStr(sn.date); const local=map.get(sn.id); if(!local){ map.set(sn.id, sn); } else if((sn.ts||0) > (local.ts||0)){ map.set(sn.id, sn); } }); const merged=[...map.values()].sort((a,b)=>(b.ts||0)-(a.ts||0)); if(merged.length!==notes.length || JSON.stringify(merged)!==JSON.stringify(notes)){ notes=merged; ensureNoteIds(); saveLocalOnly(); render(); } }catch(e){ setSyncStatus('Offline - saved locally', false); } }
-try{const userEmail = user?.email || 'guest'; notes=JSON.parse(localStorage.getItem('k_notes_'+userEmail)||localStorage.getItem('k_notes')||'[]'); const s=JSON.parse(localStorage.getItem('k_settings')||'{}');settings={...settings,...s}; var _t = localStorage.getItem('k_theme'); if(_t) settings.dark = (_t==='dark'); notes.forEach(n=>{ if(!n.folder) n.folder='General'; if(!n.subject) n.subject='General'; if(n.pinned===undefined) n.pinned=false; if(!n.subs) n.subs=[]; if(!n.highlights) n.highlights=[]; if(!n.id) n.id=newNoteId(); if(n.archived===undefined) n.archived=false; if(n.edited===undefined) n.edited = n.date && n.date.indexOf('(edited)')>=0 ? true : false; if(n.edited && !n.editedAt) n.editedAt=n.ts||Date.now(); if(n.date) n.date=cleanDateStr(n.date); if(!n.flag){ const lf=LANGS.find(l=>l.code===n.code); n.flag=lf?lf.flag:'🇬🇧'; } });}catch(e){}
-const recBtn=document.getElementById('recBtn'),box=document.getElementById('transcriptBox'),modal=document.getElementById('settingsModal'),editModal=document.getElementById('editModal'),transModal=document.getElementById('translateModal'),confirmModal=document.getElementById('confirmModal'),liveBadge=document.getElementById('liveBadge'),detectedBadge=document.getElementById('detectedBadge'),statusTxt=document.getElementById('statusTxt'),subModal=document.getElementById('subModal');
-let voices=[],recognition=null,finalTranscriptLive='';
-let recRestartTimer=null, recRestartCount=0;
-function cleanVoiceText(raw){
-  let t=String(raw||'').replace(/\s+/g,' ').trim();
-  t=t.replace(/\bperiod\b\.?/gi,'. ').replace(/\bcomma\b/gi,', ').replace(/\bquestion mark\b/gi,'? ').replace(/\bexclamation mark\b/gi,'! ').replace(/\bnew line\b/gi,'\n').replace(/\bnew paragraph\b/gi,'\n\n').replace(/\bnext line\b/gi,'\n');
-  t=t.replace(/\s+([.,?!])/g,'$1').replace(/([.,?!])([A-Za-z])/g,'$1 $2');
-  if(t) t=t.charAt(0).toUpperCase()+t.slice(1);
-  return t.replace(/\s+/g,' ').replace(/\n /g,'\n').trim();
-}
-function setEmptyState(){box.classList.remove('has-text');box.innerHTML='<i class="fa-solid fa-waveform-lines emptyIcon"></i><div class="emptyTxt">Tap mic to record OR type note manually</div>';transcript='';finalTranscriptLive='';liveBadge.classList.remove('on');detectedBadge.textContent='🌐 Ready - Type or Record';detectedBadge.className='badge on';detectedBadge.style.background='#eee';detectedBadge.style.color='#666';statusTxt.textContent='';recBtn.innerHTML='<i class="fa-solid fa-microphone"></i> START RECORDING';recBtn.classList.remove('rec');isRec=false; if(recRestartTimer) clearTimeout(recRestartTimer);}
-box.addEventListener('focus',()=>{ if(!box.classList.contains('has-text')){ box.innerHTML=''; box.classList.add('has-text'); } });
-box.addEventListener('input',()=>{ transcript=box.innerText; finalTranscriptLive=transcript; if(transcript.trim()){ showDetectedRealTime(transcript); } });
-function loadVoices(){voices=speechSynthesis.getVoices();const sel=document.getElementById('voiceSelect');if(voices.length){sel.innerHTML=voices.map(v=>`<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join('');if(settings.voiceURI)sel.value=settings.voiceURI;}}
-speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,800);
-function saveAll(){ ensureNoteIds(); saveLocalOnly(); scheduleSync(); }
-function applySettings(){document.body.classList.toggle('dark',settings.dark);document.documentElement.setAttribute('data-theme', settings.dark ? 'dark' : 'light');document.documentElement.classList.toggle('dark',settings.dark);document.getElementById('darkSwitch').classList.toggle('on',settings.dark);document.getElementById('autoSwitch').classList.toggle('on',settings.autoDetect);document.getElementById('fontSelect').value=settings.font;document.getElementById('speechLang').value=settings.speechLang;document.getElementById('translateTo').value=settings.translateTo;document.getElementById('speedRange').value=settings.speed;document.getElementById('pitchRange').value=settings.pitch;document.getElementById('speedVal').textContent=settings.speed;document.getElementById('pitchVal').textContent=settings.pitch;box.style.fontSize=settings.font;}
-function speakClear(text,forcedLang=null){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); let langCode=forcedLang||settings.speechLang; if(langCode==='auto') langCode=detectLanguage(text).code; const langObj=LANGS.find(l=>l.code===langCode)||LANGS[1]; u.lang = (langCode==='pcm' || langCode==='ibb' || langCode==='efi') ? 'en-NG' : (langObj.tts||'en-US'); let voice=null; if(langCode==='pcm' || langCode==='ibb' || langCode==='efi'){ voice=voices.find(v=>v.lang && v.lang.toLowerCase().startsWith('en-ng')) || voices.find(v=>v.lang && v.lang.toLowerCase().startsWith('en')) || voices.find(v=>v.voiceURI===settings.voiceURI) || voices[0]; } else { voice=voices.find(v=>v.voiceURI===settings.voiceURI)||voices[0]; } if(voice) u.voice=voice; u.rate=parseFloat(settings.speed); u.pitch=parseFloat(settings.pitch); speechSynthesis.speak(u); }
-function showDetectedRealTime(text){const lang=detectLanguage(text);detectedBadge.textContent=lang.flag+' '+lang.name;detectedBadge.className='badge on';detectedBadge.style.background='#6366f1';detectedBadge.style.color='#fff';if(lang.code!=='en'&&lang.code!=='auto'){detectedBadge.style.background='#10b981';}}
-function getRecLang(){
-  if(settings.speechLang==='pcm' || settings.speechLang==='ibb' || settings.speechLang==='efi') return 'en-NG';
-  if(settings.speechLang && settings.speechLang!=='auto'){ const lo=LANGS.find(l=>l.code===settings.speechLang); if(lo) return lo.tts||'en-US'; }
-  return 'en-US';
-}
-function createRecognition(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){alert('Use Chrome for voice');return null;}
-  const rec=new SR(); rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=1; rec.lang=getRecLang();
-  rec.onstart=()=>{ liveBadge.classList.add('on'); detectedBadge.textContent='Listening...'; detectedBadge.className='badge on'; detectedBadge.style.background='#6366f1'; detectedBadge.style.color='#fff'; statusTxt.textContent='Listening...'; box.classList.add('has-text'); if(!finalTranscriptLive) box.textContent=''; recRestartCount=0; };
-  rec.onresult=(e)=>{
-    let interim='';
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      const res=e.results[i];
-      const txt=res[0].transcript;
-      if(res.isFinal){
-        finalTranscriptLive = (finalTranscriptLive ? finalTranscriptLive + ' ' : '') + txt;
-      } else {
-        interim += txt;
-      }
-    }
-    let display = finalTranscriptLive;
-    if(interim) display = (display ? display + ' ' : '') + interim;
-    display = cleanVoiceText(display);
-    if(display){
-      const sel = window.getSelection();
-      const isFocused = document.activeElement===box;
-      box.textContent=display;
-      transcript=display;
-      if(isFocused){ try{ const r=document.createRange(); r.selectNodeContents(box); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }catch(err){} }
-      showDetectedRealTime(display);
-    }
-  };
-  rec.onerror=(e)=>{ console.log('SR',e.error); if(e.error==='not-allowed'||e.error==='service-not-allowed'){ localStorage.setItem('k_voice_choice','denied'); isRec=false; } else if(e.error==='no-speech'){ statusTxt.textContent='No speech heard - still listening...'; } else if(e.error==='network'){ statusTxt.textContent='Reconnecting... check network'; } };
-  rec.onend=()=>{
-    liveBadge.classList.remove('on');
-    if(isRec){
-      statusTxt.textContent='Reconnecting...';
-      if(recRestartTimer) clearTimeout(recRestartTimer);
-      recRestartTimer=setTimeout(()=>{
-        if(!isRec) return;
-        try{ recognition=createRecognition(); recognition.start(); }catch(err){ if(isRec){ recRestartTimer=setTimeout(()=>{ if(isRec){ try{ recognition=createRecognition(); recognition.start(); }catch(e2){} } },800); } }
-      }, 350);
-    }
-  };
-  return rec;
-}
-const primerModal=document.getElementById('voicePrimerModal');
-let primerResolve=null;
-function showPrimer(){ primerModal.style.display='flex'; return new Promise(res=>{ primerResolve=res; }); }
-function closePrimer(v){ primerModal.style.display='none'; if(primerResolve){ primerResolve(v); primerResolve=null; } }
-document.getElementById('primerAllowBtn').addEventListener('click',()=>closePrimer(true));
-document.getElementById('primerCancelBtn').addEventListener('click',()=>closePrimer(false));
-primerModal.addEventListener('click',e=>{ if(e.target===primerModal) closePrimer(false); });
-async function startRecordingWithPrimer(){
-  const choice = localStorage.getItem('k_voice_choice');
-  if(choice==='denied' || choice==='type-only'){ const ok = await showPrimer(); if(!ok){ localStorage.setItem('k_voice_choice','type-only'); box.focus(); return; } localStorage.setItem('k_voice_choice','allowed'); }
-  else if(choice!=='allowed'){ const ok = await showPrimer(); if(!ok){ localStorage.setItem('k_voice_choice','type-only'); box.focus(); return; } localStorage.setItem('k_voice_choice','allowed'); }
-  finalTranscriptLive=''; transcript=''; box.textContent='Listening...'; box.classList.add('has-text');
-  recognition=createRecognition(); if(!recognition){ setEmptyState(); return; }
-  try{recognition.start();}catch(e){}
-  isRec=true; recBtn.innerHTML='<i class="fa-solid fa-stop"></i> STOP'; recBtn.classList.add('rec');
-}
-recBtn.addEventListener('click',async()=>{
-  if(!isRec){ await startRecordingWithPrimer(); }
-  else{
-    isRec=false; if(recRestartTimer) clearTimeout(recRestartTimer); try{if(recognition)recognition.stop();}catch(e){}
-    recBtn.innerHTML='<i class="fa-solid fa-microphone"></i> START RECORDING'; recBtn.classList.remove('rec'); liveBadge.classList.remove('on');
-    transcript = cleanVoiceText(box.innerText||transcript);
-    box.textContent=transcript; finalTranscriptLive=transcript;
-    if(transcript&&transcript!=='Listening...')statusTxt.textContent='Done - tap SAVE';
-  }
-});
-async function translateText(text,to){ if(to==='pcm') return toPidgin(text); if(to==='ibb') return toIbibio(text); if(to==='efi') return toEfik(text); try{statusTxt.textContent='Translating...';const res=await fetch(settings.serverUrl.replace(/\/$/,'')+'/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.substring(0,3000),to:to})});const data=await res.json();statusTxt.textContent='';if(data.translated)return data.translated;return text;}catch(e){statusTxt.textContent='';return text;} }
-function saveNote(){const txt=(box.innerText||'').trim()||transcript.trim();if(!txt||txt.includes('Tap mic')||txt==='Listening...'||txt.length<2)return alert('Type or record something first!');let title=document.getElementById('titleInput').value.trim();if(!title){ title=txt.split('\n')[0].split(' ').slice(0,6).join(' '); } const lang=detectLanguage(txt);notes.unshift({id:newNoteId(),title,text:txt,date:new Date().toLocaleString(),lang:lang.name,code:lang.code,flag:lang.flag, ts: Date.now(), subs:[], highlights:[], folder:currentFolder, subject:currentSubject, pinned:false, archived:false, edited:false, editedAt:null});saveAll();render();document.getElementById('titleInput').value='';setEmptyState();document.querySelectorAll('.tplBtn').forEach(b=>b.classList.remove('active'));document.querySelector('[data-tpl="blank"]').classList.add('active');}
-function openConfirmDelete(index,isClearAll=false){ pendingDeleteIndex=index;pendingClearAll=isClearAll;pendingSubParent=-1;pendingSubIndex=-1; const icon=document.querySelector('#confirmModal .confirmIcon'); const title=document.getElementById('confirmTitle'); icon.className='confirmIcon delete'; icon.innerHTML='<i class="fa-solid fa-trash"></i>'; title.textContent='Delete Note?'; if(isClearAll){ const activeCount=notes.filter(n=>!n.archived).length; document.getElementById('confirmText').innerHTML=`<b>Delete all ${activeCount} active notes?</b><br>Archived notes go stay. This will permanently remove all your active saved notes.`; document.getElementById('confirmDelete').innerHTML='<i class="fa-solid fa-trash"></i> Yes, Delete All'; }else{ const note=notes[index]; document.getElementById('confirmText').innerHTML=`Delete <b>"${note.title.substring(0,30)}"</b>?`; document.getElementById('confirmDelete').innerHTML='<i class="fa-solid fa-trash"></i> Yes, Delete'; } confirmModal.style.display='flex'; }
-function openConfirmSubDelete(parentIdx, subIdx){ pendingSubParent=parentIdx; pendingSubIndex=subIdx; pendingDeleteIndex=-1; pendingClearAll=false; const sub = notes[parentIdx].subs[subIdx]; const icon=document.querySelector('#confirmModal .confirmIcon'); icon.className='confirmIcon sub'; icon.innerHTML='<i class="fa-solid fa-list-ul"></i>'; document.getElementById('confirmTitle').textContent='Remove Sub-topic?'; document.getElementById('confirmText').innerHTML=`Remove sub-topic <b>"${sub.title.substring(0,30)}"</b>?<br><small>This cannot be undone.</small>`; document.getElementById('confirmDelete').innerHTML='<i class="fa-solid fa-trash"></i> Yes, Remove'; confirmModal.style.display='flex'; }
-function resetConfirmModal(){ pendingDeleteIndex=-1;pendingClearAll=false;pendingSubParent=-1;pendingSubIndex=-1; document.getElementById('confirmTitle').textContent='Delete Note?'; const icon=document.querySelector('#confirmModal .confirmIcon'); icon.className='confirmIcon delete'; icon.innerHTML='<i class="fa-solid fa-trash"></i>'; }
-document.getElementById('confirmCancel').addEventListener('click',()=>{confirmModal.style.display='none';resetConfirmModal();});
-document.getElementById('confirmDelete').addEventListener('click',()=>{ if(pendingSubParent>=0 && pendingSubIndex>=0){ notes[pendingSubParent].subs.splice(pendingSubIndex,1); saveAll(); render(); if(viewerIndex>=0) openNoteViewer(viewerIndex); } else if(pendingClearAll){ notes=notes.filter(n=>n.archived);saveAll();render();modal.style.display='none'; } else if(pendingDeleteIndex>=0){ const wasViewer = viewerIndex===pendingDeleteIndex; notes.splice(pendingDeleteIndex,1);saveAll();render(); if(wasViewer) closeNoteViewer(); if(viewerIndex>pendingDeleteIndex) viewerIndex--; } confirmModal.style.display='none';resetConfirmModal(); });
-confirmModal.addEventListener('click',(e)=>{if(e.target===confirmModal){confirmModal.style.display='none';resetConfirmModal();}});
-function getFilteredSortedNotes(){ let filtered = notes.filter(n=> { const q=searchQuery.toLowerCase(); const matchesQ = n.title.toLowerCase().includes(q) || n.date.toLowerCase().includes(q) || n.text.toLowerCase().includes(q); const matchesCtx = (n.folder||'General').toLowerCase()===currentFolder.toLowerCase() && (n.subject||'General').toLowerCase()===currentSubject.toLowerCase(); const matchesArchive = (n.archived||false)===showArchived; return matchesQ && matchesCtx && matchesArchive; }); filtered.forEach((n,i)=>{ if(!n.ts) n.ts=Date.now()-i*1000; }); filtered.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.ts-a.ts); if(sortBy==='oldest') filtered.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || a.ts-b.ts); else if(sortBy==='az') filtered.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || a.title.localeCompare(b.title)); else if(sortBy==='za') filtered.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.title.localeCompare(a.title)); return filtered; }
-function downloadSinglePdf(note){ const {jsPDF}=window.jspdf; const doc=new jsPDF(); doc.setFontSize(16); doc.setFont(undefined,'bold'); doc.text(note.title,10,15); doc.setFontSize(10); doc.setFont(undefined,'normal'); doc.text(`${note.lang||''} | ${note.date} | ${user?.name||''}`,10,22); doc.setFontSize(11); let y=32; let allText = note.text + (note.subs && note.subs.length ? "\n\nSub-topics:\n" + note.subs.map(s=>`${s.title}:\n${s.text}`).join("\n\n") : ""); const lines=doc.splitTextToSize(allText,180); lines.forEach(line=>{ if(y>270){ doc.addPage(); y=15; } doc.text(line,10,y); y+=6; }); doc.save(`${note.title.replace(/[^a-z0-9]/gi,'_')}.pdf`); }
-async function shareNote(note){ let fullText = `${note.title}\n\n${note.text}`; if(note.subs && note.subs.length){ fullText += "\n\n" + note.subs.map(s=>`${s.title}:\n${s.text}`).join("\n\n"); } const shareData = { title: note.title, text: fullText + "\n\n- via KrateNote" }; if(navigator.share){ try{ await navigator.share(shareData); }catch(e){} } else { try{ await navigator.clipboard.writeText(`${shareData.title}\n${shareData.text}`); alert('Note copied!'); }catch(e){ alert(`${shareData.title}\n\n${fullText}`); } } }
-function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function escapeRegExp(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
-function formatDateTimeParts(dateStr){ let clean=cleanDateStr(dateStr); let d=new Date(clean); if(isNaN(d.getTime())){ const parts=String(clean||'').split(','); return { date: parts[0]||clean, time: '' }; } const date=d.toLocaleDateString(); const time=d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); return { date, time }; }
-function isHeadingLine(line){ const t=line.trim(); if(!t) return false; if(/^#{1,3}\s+/.test(t)) return true; if(/^[0-9]+\.\s+[A-Z]/.test(t) && t.length<=70) return true; if(t.endsWith(':') && t.length>=3 && t.length<=70 && !t.includes('. ')) return true; if(/^[A-Z][A-Z0-9 \-]{3,60}$/.test(t)) return true; return false; }
-function applyHighlights(html, highlights){ let out=html; (highlights||[]).forEach(h=>{ if(!h) return; const esc=escapeHtml(h); const re=new RegExp(escapeRegExp(esc), 'g'); out=out.replace(re, `<span class="hl">${esc}</span>`); }); return out; }
-function renderViewerText(text, highlights){ const lines=String(text||'').split('\n'); let html=''; lines.forEach(line=>{ const clean=line.replace(/^#{1,3}\s+/,''); if(isHeadingLine(line)){ html+=`<div class="viewerH" data-heading="${escapeHtml(clean)}">${escapeHtml(clean)}</div>`; } else { html+=escapeHtml(line)+'\n'; } }); return applyHighlights(html, highlights); }
-function openNoteViewer(idx){ const n=notes[idx]; if(!n) return; viewerIndex=idx; if(!n.highlights) n.highlights=[]; viewerMainTitle=(n.pinned?'📌 ':'')+(n.archived?'📦 ':'')+(n.flag||'🇬🇧')+' '+n.title; const editedLabel = isNoteEdited(n) ? '<span><b>(Edited)</b></span>' : ''; document.getElementById('viewerNavTitle').textContent=viewerMainTitle; document.getElementById('viewerNavMeta').innerHTML=`<span><i class="fa-solid fa-calendar"></i> ${escapeHtml(cleanDateStr(n.date))}</span><span><i class="fa-solid fa-book"></i> ${escapeHtml(n.subject||'General')}</span><span>${escapeHtml(n.flag||'🇬🇧')} ${escapeHtml(n.lang||'')}</span>${n.archived?'<span><i class="fa-solid fa-box-archive"></i> Archived</span>':''}${editedLabel}`; document.getElementById('viewerText').innerHTML=renderViewerText(n.text, n.highlights); document.getElementById('viewerSubs').innerHTML=(n.subs||[]).length? `<h3 style="font-size:15px;margin:0 0 10px">Sub-topics (${n.subs.length})</h3>` + (n.subs||[]).map((s,si)=>`<div class="subNote" data-heading="${escapeHtml(s.title)}"><div class="subNote-header"><span>${escapeHtml(s.title)}</span><small>${escapeHtml((s.date||'').split(',')[0])}</small></div><div class="subNote-content">${applyHighlights(escapeHtml(s.text), n.highlights)}</div><div class="subActions"><button type="button" class="subBtn edit" data-sub-action="edit" data-sub="${si}"><i class="fa-solid fa-pen-to-square"></i> Edit</button><button type="button" class="subBtn del" data-sub-action="del" data-sub="${si}"><i class="fa-solid fa-trash"></i> Delete</button></div></div>`).join('') : '<div style="text-align:center;padding:14px;opacity:.5;font-size:13px">No sub-topics yet</div>'; document.getElementById('noteViewer').classList.add('show'); document.body.style.overflow='hidden'; const body=document.getElementById('viewerBody'); body.scrollTop=0; updateBackToTop(); }
-function closeNoteViewer(){ document.getElementById('noteViewer').classList.remove('show'); document.body.style.overflow=''; viewerIndex=-1; viewerMainTitle=''; document.getElementById('hlToolbar').style.display='none'; updateBackToTop(); }
-document.getElementById('viewerCloseBtn').addEventListener('click',closeNoteViewer);
-document.getElementById('viewerSubs').addEventListener('click',(e)=>{ const btn=e.target.closest('[data-sub-action]'); if(!btn || viewerIndex<0) return; e.stopPropagation(); const si=parseInt(btn.dataset.sub); const act=btn.dataset.subAction; if(act==='del'){ openConfirmSubDelete(viewerIndex, si); } else if(act==='edit'){ openEditSub(viewerIndex, si); } });
-function openEditSub(parentIdx, subIdx){ const sub=notes[parentIdx].subs[subIdx]; if(!sub) return; editingSubParent=parentIdx; editingSubIndex=subIdx; subParentIndex=parentIdx; document.getElementById('subModalTitle').innerHTML='<i class="fa-solid fa-pen-to-square"></i> Edit Sub-Topic'; document.getElementById('saveSubBtnTxt').textContent='Save Changes'; document.getElementById('subTitle').value=sub.title; subBox.innerHTML=''; subBox.classList.add('has-text'); subBox.textContent=sub.text; subFinal=sub.text; subRec=false; subRecBtn.innerHTML='<i class="fa-solid fa-microphone"></i> Record Sub'; subRecBtn.classList.remove('rec'); subStatus.textContent=''; subModal.style.display='flex'; }
-function openAddSub(parentIdx){ editingSubParent=-1; editingSubIndex=-1; subParentIndex=parentIdx; document.getElementById('subModalTitle').innerHTML='<i class="fa-solid fa-list-ul"></i> Add Sub-Topic'; document.getElementById('saveSubBtnTxt').textContent='Add Sub-Topic'; document.getElementById('subTitle').value=''; subBox.innerHTML=''; subBox.classList.remove('has-text'); subFinal=''; subRec=false; subRecBtn.innerHTML='<i class="fa-solid fa-microphone"></i> Record Sub'; subRecBtn.classList.remove('rec'); subStatus.textContent=''; subModal.style.display='flex'; }
-document.getElementById('viewerBody').addEventListener('scroll',()=>{ if(viewerIndex<0) return; const body=document.getElementById('viewerBody'); const nav=document.getElementById('viewerNavTitle'); let current=viewerMainTitle; const heads=body.querySelectorAll('.viewerH, .subNote[data-heading]'); heads.forEach(h=>{ const rect=h.getBoundingClientRect(); const bodyRect=body.getBoundingClientRect(); if(rect.top - bodyRect.top <= 90){ current=h.getAttribute('data-heading') || current; } }); nav.textContent=current; updateBackToTop(); });
-let lastSelection='';
-function hideHlToolbar(){ document.getElementById('hlToolbar').style.display='none'; }
-document.getElementById('viewerBody').addEventListener('mouseup',()=>{ setTimeout(()=>{ const sel=window.getSelection(); if(!sel || sel.toString().trim().length<1){ hideHlToolbar(); return; } const range=sel.getRangeAt(0); if(!document.getElementById('viewerBody').contains(range.commonAncestorContainer)){ hideHlToolbar(); return; } lastSelection=sel.toString().trim(); const rect=range.getBoundingClientRect(); const tb=document.getElementById('hlToolbar'); tb.style.display='flex'; const top=Math.max(70, rect.top - 48); let left=rect.left + (rect.width/2) - 110; left=Math.max(8, Math.min(window.innerWidth-230, left)); tb.style.top=top+'px'; tb.style.left=left+'px'; }, 80); });
-document.getElementById('viewerBody').addEventListener('touchend',()=>{ setTimeout(()=>{ const sel=window.getSelection(); if(!sel || sel.toString().trim().length<1){ hideHlToolbar(); return; } const range=sel.getRangeAt(0); if(!document.getElementById('viewerBody').contains(range.commonAncestorContainer)){ hideHlToolbar(); return; } lastSelection=sel.toString().trim(); const rect=range.getBoundingClientRect(); const tb=document.getElementById('hlToolbar'); tb.style.display='flex'; const top=Math.max(70, rect.top - 48); let left=rect.left + (rect.width/2) - 110; left=Math.max(8, Math.min(window.innerWidth-230, left)); tb.style.top=top+'px'; tb.style.left=left+'px'; }, 300); });
-document.getElementById('hlBtn').addEventListener('click',()=>{ if(viewerIndex<0 || !lastSelection) return; const n=notes[viewerIndex]; if(!n.highlights) n.highlights=[]; if(!n.highlights.includes(lastSelection)) n.highlights.push(lastSelection); saveAll(); const scroll=document.getElementById('viewerBody').scrollTop; openNoteViewer(viewerIndex); document.getElementById('viewerBody').scrollTop=scroll; hideHlToolbar(); window.getSelection().removeAllRanges(); });
-document.getElementById('hlClearBtn').addEventListener('click',()=>{ if(viewerIndex<0) return; notes[viewerIndex].highlights=[]; saveAll(); const scroll=document.getElementById('viewerBody').scrollTop; openNoteViewer(viewerIndex); document.getElementById('viewerBody').scrollTop=scroll; hideHlToolbar(); window.getSelection().removeAllRanges(); });
-document.addEventListener('mousedown',(e)=>{ if(!e.target.closest('#hlToolbar') && !e.target.closest('#viewerBody')) hideHlToolbar(); });
-let subRec=false, subRecognition=null, subFinal='', subRestartTimer=null;
-const subBox=document.getElementById('subTranscript');
-const subRecBtn=document.getElementById('subRecBtn');
-const subStatus=document.getElementById('subStatus');
-subBox.addEventListener('focus',()=>{ if(!subBox.classList.contains('has-text')){ subBox.innerHTML=''; subBox.classList.add('has-text'); } });
-function createSubRecognition(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ alert('Use Chrome'); return null; }
-  const rec=new SR(); rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=1; rec.lang=getRecLang();
-  rec.onstart=()=>{ subStatus.textContent='Listening...'; subBox.classList.add('has-text'); if(!subFinal) subBox.textContent=''; };
-  rec.onresult=(e)=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const txt=e.results[i][0].transcript; if(e.results[i].isFinal) subFinal=(subFinal?subFinal+' ':'')+txt; else interim+=txt; } let disp=subFinal; if(interim) disp=(disp?disp+' ':'')+interim; disp=cleanVoiceText(disp); if(disp) subBox.textContent=disp; };
-  rec.onend=()=>{ if(subRec){ if(subRestartTimer) clearTimeout(subRestartTimer); subRestartTimer=setTimeout(()=>{ if(!subRec) return; try{ subRecognition=createSubRecognition(); subRecognition.start(); }catch(err){} },350); } };
-  return rec;
-}
-subRecBtn.addEventListener('click',()=>{
-  if(!subRec){ subFinal=''; subBox.textContent='Listening...'; subBox.classList.add('has-text'); subRecognition=createSubRecognition(); if(!subRecognition) return; try{ subRecognition.start(); }catch(e){} subRec=true; subRecBtn.innerHTML='<i class="fa-solid fa-stop"></i> Stop'; subRecBtn.classList.add('rec'); subStatus.textContent='LIVE'; }
-  else { subRec=false; if(subRestartTimer) clearTimeout(subRestartTimer); try{ if(subRecognition) subRecognition.stop(); }catch(e){} subRecBtn.innerHTML='<i class="fa-solid fa-microphone"></i> Record Sub'; subRecBtn.classList.remove('rec'); subStatus.textContent='Done'; const cleaned=cleanVoiceText(subBox.innerText); subBox.textContent=cleaned; subFinal=cleaned; }
-});
-document.querySelectorAll('.tplBtn').forEach(btn=>btn.addEventListener('click',()=>{ document.querySelectorAll('.tplBtn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); const t=TEMPLATES[btn.dataset.tpl]; document.getElementById('titleInput').value=t.title; if(t.text){ box.classList.add('has-text'); box.textContent=t.text; transcript=t.text; finalTranscriptLive=t.text; } else { setEmptyState(); } box.focus(); }));
-const searchInput=document.getElementById('searchInput');
-const suggBox=document.getElementById('suggestions');
-searchInput.addEventListener('input',(e)=>{ searchQuery=e.target.value.toLowerCase(); showAll=false; if(searchQuery.length>=1){ const matches = notes.filter(n=> n.title.toLowerCase().includes(searchQuery) || n.date.toLowerCase().includes(searchQuery)).slice(0,5); if(matches.length>0){ suggBox.innerHTML=matches.map(n=>`<div class="sugItem" data-title="${n.title.replace(/"/g,'&quot;')}"><span><i class="fa-solid fa-magnifying-glass"></i> ${n.flag||''} ${n.title} ${isNoteEdited(n)?'<small style="color:#92400e;font-weight:700">(Edited)</small>':''}</span><small>${cleanDateStr(n.date).split(',')[0]}</small></div>`).join(''); suggBox.classList.add('on'); suggBox.querySelectorAll('.sugItem').forEach(el=>el.addEventListener('click',()=>{ searchInput.value=el.dataset.title; searchQuery=el.dataset.title.toLowerCase(); suggBox.classList.remove('on'); render(); })); } else { suggBox.classList.remove('on'); } } else { suggBox.classList.remove('on'); } render(); });
-document.addEventListener('click',(e)=>{ if(!e.target.closest('.searchBox')) suggBox.classList.remove('on'); });
-document.getElementById('sortSelect').addEventListener('change',(e)=>{ sortBy=e.target.value; showAll=false; render(); });
-document.getElementById('viewMoreBtn').addEventListener('click',()=>{ showAll=!showAll; render(); });
-document.getElementById('activeTab').addEventListener('click',()=>{ showArchived=false; showAll=false; document.getElementById('activeTab').classList.add('active'); document.getElementById('archivedTab').classList.remove('active'); render(); });
-document.getElementById('archivedTab').addEventListener('click',()=>{ showArchived=true; showAll=false; document.getElementById('archivedTab').classList.add('active'); document.getElementById('activeTab').classList.remove('active'); render(); });
-const titlesModal=document.getElementById('titlesModal');
-document.getElementById('listBtn').addEventListener('click',()=>{ const listEl=document.getElementById('titlesList'); const ctxNotes = notes.filter(n=> (n.folder||'General').toLowerCase()===currentFolder.toLowerCase() && (n.subject||'General').toLowerCase()===currentSubject.toLowerCase() && (n.archived||false)===showArchived); if(ctxNotes.length===0){ listEl.innerHTML='<div style="text-align:center;padding:20px;opacity:.5">No notes yet in '+currentSubject+'</div>'; } else { listEl.innerHTML = ctxNotes.map((n)=>{ const escTitle = n.title.replace(/"/g,'&quot;'); return `<div class="titleItem" data-title="${escTitle}"><span>${n.pinned?'📌 ':''}${n.archived?'📦 ':''}${n.flag||'🇬🇧'} ${n.title} ${isNoteEdited(n)?'<small style="color:#92400e;font-weight:700">(Edited)</small>':''}</span><small style="opacity:.5;white-space:nowrap">${cleanDateStr(n.date).split(',')[0]}</small></div>`; }).join(''); listEl.querySelectorAll('.titleItem').forEach(el=>el.addEventListener('click',()=>{ searchInput.value=el.dataset.title; searchQuery=el.dataset.title.toLowerCase(); showAll=true; titlesModal.style.display='none'; render(); document.getElementById('notesList').scrollIntoView({behavior:'smooth'}); })); } titlesModal.style.display='flex'; });
-document.getElementById('closeTitlesBtn').addEventListener('click',()=>{ titlesModal.style.display='none'; });
-titlesModal.addEventListener('click',(e)=>{ if(e.target===titlesModal) titlesModal.style.display='none'; });
-document.getElementById('notesList').addEventListener('click',(e)=>{ const btn=e.target.closest('[data-action]'); if(!btn) return; const idx=parseInt(btn.dataset.index); const action=btn.dataset.action; if(action==='viewfull'){ openNoteViewer(idx); return; } if(action==='del'){ openConfirmDelete(idx,false); } else if(action==='pin'){ notes[idx].pinned=!notes[idx].pinned; saveAll(); render(); } else if(action==='archive'){ notes[idx].archived=true; notes[idx].ts=Date.now(); saveAll(); render(); } else if(action==='unarchive'){ notes[idx].archived=false; notes[idx].ts=Date.now(); saveAll(); render(); } else if(action==='speak'){ const nn=notes[idx]; speakClear(nn.text,nn.code); } else if(action==='edit'){ editingIndex=idx; document.getElementById('editTitle').value=notes[idx].title; document.getElementById('editText').value=notes[idx].text; document.getElementById('editLang').value=notes[idx].code||'en'; editModal.style.display='flex'; } else if(action==='pdf'){ downloadSinglePdf(notes[idx]); } else if(action==='share'){ shareNote(notes[idx]); } else if(action==='sub'){ openAddSub(idx); } else if(action==='delsub'){ const parent=parseInt(btn.dataset.parent); const subIdx=parseInt(btn.dataset.sub); openConfirmSubDelete(parent, subIdx); } });
-document.getElementById('closeSubBtn').addEventListener('click',()=>{ if(subRec){ try{ subRecognition.stop(); }catch(e){} subRec=false; } subModal.style.display='none'; editingSubParent=-1; editingSubIndex=-1; });
-document.getElementById('saveSubBtn').addEventListener('click',()=>{ const t=document.getElementById('subTitle').value.trim(); const txt=subBox.innerText.trim(); if(!t||!txt) return alert('Fill title and sub note (type or record)'); if(editingSubParent>=0 && editingSubIndex>=0){ notes[editingSubParent].subs[editingSubIndex].title=t; notes[editingSubParent].subs[editingSubIndex].text=txt; notes[editingSubParent].subs[editingSubIndex].edited=true; } else { if(!notes[subParentIndex].subs) notes[subParentIndex].subs=[]; notes[subParentIndex].subs.push({title:t,text:txt,date:new Date().toLocaleString()}); } saveAll(); render(); if(viewerIndex>=0) openNoteViewer(viewerIndex); subModal.style.display='none'; editingSubParent=-1; editingSubIndex=-1; if(subRec){ try{ subRecognition.stop(); }catch(e){} subRec=false; } });
-subModal.addEventListener('click',(e)=>{ if(e.target===subModal){ if(subRec){ try{ subRecognition.stop(); }catch(e){} subRec=false; } subModal.style.display='none'; editingSubParent=-1; editingSubIndex=-1; } });
-function applyClamp(){ document.querySelectorAll('.noteText').forEach(el=>{ const idx=parseInt(el.dataset.idx); const btn=document.querySelector(`[data-action="viewfull"][data-index="${idx}"]`); if(!btn) return; const limit = window.innerWidth<=480 ? 190 : 210; el.style.maxHeight='none'; el.style.webkitLineClamp='none'; const fullHeight = el.scrollHeight; el.style.maxHeight=''; el.style.webkitLineClamp='10'; if(fullHeight > limit){ el.parentElement.classList.add('clamped'); btn.classList.add('show'); } else{ el.parentElement.classList.remove('clamped'); btn.classList.remove('show'); el.style.maxHeight='none'; el.style.webkitLineClamp='none'; } }); }
-function render(){ const ctxNotesAll = notes.filter(n=> (n.folder||'General').toLowerCase()===currentFolder.toLowerCase() && (n.subject||'General').toLowerCase()===currentSubject.toLowerCase()); const activeCtx = ctxNotesAll.filter(n=>!n.archived); const archivedCtx = ctxNotesAll.filter(n=>n.archived); document.getElementById('activeCount').textContent=activeCtx.length; document.getElementById('archivedCount').textContent=archivedCtx.length; const filtered = getFilteredSortedNotes(); document.getElementById('count').textContent=filtered.length; const pinnedInSubject = notes.filter(n=> n.pinned && !n.archived && (n.folder||'General').toLowerCase()===currentFolder.toLowerCase() && (n.subject||'General').toLowerCase()===currentSubject.toLowerCase()).length; document.getElementById('pinnedCount').textContent = pinnedInSubject ? `${pinnedInSubject} pinned` : ''; const viewMoreBtn=document.getElementById('viewMoreBtn'); if(filtered.length===0){ if(searchQuery){ document.getElementById('notesList').innerHTML=`<div style="text-align:center;padding:24px;background:var(--box);border-radius:12px;border:1px dashed #ccc"><i class="fa-solid fa-circle-exclamation" style="font-size:36px;color:#f59e0b;display:block;margin-bottom:10px"></i><b>No match found</b><br><small style="opacity:.7">No note matches "${searchQuery}"</small><br><button id="clearSearchLink" style="margin-top:10px;background:#e0e7ff;color:#3730a3;padding:8px 14px;border-radius:8px;border:none;font-size:12px;cursor:pointer"><i class="fa-solid fa-xmark"></i> Clear search</button></div>`; const link=document.getElementById('clearSearchLink'); if(link) link.addEventListener('click',()=>{ searchInput.value=''; searchQuery=''; suggBox.classList.remove('on'); render(); }); } else if(showArchived){ document.getElementById('notesList').innerHTML='<div style="text-align:center;padding:20px;opacity:.4"><i class="fa-solid fa-box-archive" style="font-size:32px;display:block;margin-bottom:8px"></i>No archived notes yet<br><small>Archive a note to keep am here, safe</small></div>'; } else { document.getElementById('notesList').innerHTML='<div style="text-align:center;padding:20px;opacity:.4"><i class="fa-solid fa-inbox" style="font-size:32px;display:block;margin-bottom:8px"></i>No notes yet in '+currentSubject+'<br><small>Tap a template above to start</small></div>'; } viewMoreBtn.style.display='none'; } else { const toShow = showAll ? filtered : filtered.slice(0,4); document.getElementById('notesList').innerHTML=toShow.map((n)=>{ const realIndex = notes.indexOf(n); const f=FOLDERS[n.folder||'General']||FOLDERS.General; const folderTag=`<span class="folderTag" style="background:${f.bg};color:${f.c}"><i class="fa-solid ${f.icon}"></i> ${n.folder||'General'}</span>`; const subjTag=`<span class="folderTag" style="background:#eef2ff;color:#3730a3"><i class="fa-solid fa-book"></i> ${n.subject||'General'}</span>`; const langTag=`<span class="langTag">${n.flag||'🇬🇧'} ${n.lang||''}</span>`; const archivedTag=n.archived?`<span class="archivedTag"><i class="fa-solid fa-box-archive"></i> Archived</span>`:'';
- const dt=formatDateTimeParts(n.date); const archiveBtn=n.archived ? `<button class="actBtn unarchive" data-action="unarchive" data-index="${realIndex}"><i class="fa-solid fa-box-open"></i> Unarchive</button>` : `<button class="actBtn archive" data-action="archive" data-index="${realIndex}"><i class="fa-solid fa-box-archive"></i> Archive</button>`; return `<div class="note ${n.pinned?'pinned':''} ${n.archived?'archived':''}"> <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;min-width:0"><b style="min-width:0;overflow:hidden;overflow-wrap:anywhere;word-break:break-word">${n.pinned?'<i class="fa-solid fa-thumbtack"></i> ':''}${n.archived?'📦 ':''}${n.flag||'🇬🇧'} ${n.title}</b><div class="noteDateTime"><small>${dt.date}</small><small class="noteTime">${dt.time}</small>${isNoteEdited(n)?'<small class="editedUnder"><b>(Edited)</b></small>':''}</div></div> <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;min-width:0">${folderTag}${subjTag}${langTag}${archivedTag}</div> <div id="noteWrap-${realIndex}" class="noteTextWrap"><div id="noteText-${realIndex}" data-idx="${realIndex}" class="noteText">${n.text}</div></div> <button class="viewAllBtn" data-action="viewfull" data-index="${realIndex}"><i class="fa-solid fa-expand"></i> View all - Full screen</button> <div class="noteActions"> <button class="actBtn pin" data-action="pin" data-index="${realIndex}"><i class="fa-solid fa-thumbtack"></i> ${n.pinned?'Unpin':'Pin'}</button> <button class="actBtn edit" data-action="edit" data-index="${realIndex}"><i class="fa-solid fa-pen-to-square"></i> Edit</button> <button class="actBtn speak" data-action="speak" data-index="${realIndex}"><i class="fa-solid fa-volume-high"></i> Speak</button> <button class="actBtn pdf" data-action="pdf" data-index="${realIndex}"><i class="fa-solid fa-file-pdf"></i> PDF</button> <button class="actBtn share" data-action="share" data-index="${realIndex}"><i class="fa-solid fa-share-nodes"></i> Share</button> <button class="actBtn sub" data-action="sub" data-index="${realIndex}"><i class="fa-solid fa-plus"></i> Sub-topic</button> ${archiveBtn} <button class="actBtn del" data-action="del" data-index="${realIndex}"><i class="fa-solid fa-trash"></i> Delete</button> </div> </div>`; }).join(''); if(filtered.length>4){ viewMoreBtn.style.display='flex'; viewMoreBtn.innerHTML = showAll ? `<i class="fa-solid fa-chevron-up"></i> View Less` : `<i class="fa-solid fa-chevron-down"></i> View More (${filtered.length-4} hidden)`; } else { viewMoreBtn.style.display='none'; } requestAnimationFrame(()=>applyClamp()); } }
-const backToTopBtn=document.getElementById('backToTop');
-function isViewerOpen(){ return document.getElementById('noteViewer').classList.contains('show'); }
-function updateBackToTop(){ let show=false; if(isViewerOpen()){ const vb=document.getElementById('viewerBody'); show = vb && vb.scrollTop > 300; } else { show = (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0) > 400; } backToTopBtn.classList.toggle('show', show); }
-window.addEventListener('scroll', updateBackToTop, {passive:true});
-document.addEventListener('scroll', updateBackToTop, {passive:true});
-document.getElementById('viewerBody').addEventListener('scroll', updateBackToTop, {passive:true});
-function scrollToTopNow(){ const viewerOpen=isViewerOpen(); if(viewerOpen){ const vb=document.getElementById('viewerBody'); if(vb){ try{ vb.scrollTo({top:0, behavior:'smooth'}); }catch(e){ vb.scrollTop=0; } setTimeout(()=>{ vb.scrollTop=0; updateBackToTop(); }, 500); } } else { try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); } try{ document.documentElement.scrollTo({top:0, behavior:'smooth'}); }catch(e){} try{ document.body.scrollTo({top:0, behavior:'smooth'}); }catch(e){} setTimeout(()=>{ window.scrollTo(0,0); document.documentElement.scrollTop=0; document.body.scrollTop=0; updateBackToTop(); }, 500); } }
-backToTopBtn.addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation(); scrollToTopNow(); });
-backToTopBtn.addEventListener('touchend', (e)=>{ e.preventDefault(); e.stopPropagation(); scrollToTopNow(); }, {passive:false});
-document.getElementById('openSetBtn').addEventListener('click',()=>modal.style.display='flex');
-document.getElementById('closeSetBtn').addEventListener('click',()=>modal.style.display='none');
-document.getElementById('closeEditBtn').addEventListener('click',()=>editModal.style.display='none');
-document.getElementById('cancelEditBtn').addEventListener('click',()=>editModal.style.display='none');
-document.getElementById('closeTranslateBtn').addEventListener('click',()=>transModal.style.display='none');
-document.getElementById('saveEditBtn').addEventListener('click',()=>{ if(editingIndex>=0){ const now=new Date(); const nowTs=Date.now(); notes[editingIndex].title=document.getElementById('editTitle').value; notes[editingIndex].text=document.getElementById('editText').value; const lang=LANGS.find(l=>l.code===document.getElementById('editLang').value); notes[editingIndex].code=lang.code; notes[editingIndex].lang=lang.name; notes[editingIndex].flag=lang.flag; notes[editingIndex].date=now.toLocaleString(); notes[editingIndex].ts=nowTs; notes[editingIndex].edited=true; notes[editingIndex].editedAt=nowTs; saveAll(); render(); if(viewerIndex>=0) openNoteViewer(viewerIndex); editModal.style.display='none'; }});
-document.getElementById('doEditTranslate').addEventListener('click',async()=>{ const to=document.getElementById('editTranslateTo').value; const orig=document.getElementById('editText').value; document.getElementById('editText').value='Translating...'; const tr=await translateText(orig,to); document.getElementById('editText').value=tr; document.getElementById('editLang').value=to; });
-document.getElementById('editSpeakBtn').addEventListener('click',()=>{ const txt=document.getElementById('editText').value; const code=document.getElementById('editLang').value; if(txt) speakClear(txt,code); });
-document.getElementById('voiceSelect').addEventListener('change',e=>{ settings.voiceURI=e.target.value; saveAll(); });
-document.getElementById('speechLang').addEventListener('change',e=>{ settings.speechLang=e.target.value; saveAll(); });
-document.getElementById('translateTo').addEventListener('change',e=>{ settings.translateTo=e.target.value; saveAll(); });
-document.getElementById('fontSelect').addEventListener('change',e=>{ settings.font=e.target.value; box.style.fontSize=settings.font; saveAll(); });
-document.getElementById('speedRange').addEventListener('input',e=>{ settings.speed=e.target.value; document.getElementById('speedVal').textContent=e.target.value; saveAll(); });
-document.getElementById('pitchRange').addEventListener('input',e=>{ settings.pitch=e.target.value; document.getElementById('pitchVal').textContent=e.target.value; saveAll(); });
-document.getElementById('darkSwitch').addEventListener('click',()=>{ settings.dark=!settings.dark; document.body.classList.toggle('dark',settings.dark); document.documentElement.setAttribute('data-theme', settings.dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark',settings.dark); document.getElementById('darkSwitch').classList.toggle('on',settings.dark); saveAll(); });
-document.getElementById('autoSwitch').addEventListener('click',()=>{ settings.autoDetect=!settings.autoDetect; document.getElementById('autoSwitch').classList.toggle('on',settings.autoDetect); saveAll(); });
-document.getElementById('clearBtn').addEventListener('click',()=>{ if(notes.filter(n=>!n.archived).length===0) return alert('No active notes'); openConfirmDelete(-1,true); });
-document.getElementById('saveBtn').addEventListener('click',saveNote);
-document.getElementById('speakBtn').addEventListener('click',()=>{const t=box.innerText.trim();if(t&&!t.includes('Tap mic')&&t!=='Listening...')speakClear(t);});
-document.getElementById('translateBtn').addEventListener('click',()=>{const t=box.innerText.trim();if(!t||t.includes('Tap mic'))return alert('No text');document.getElementById('origText').value=t;document.getElementById('fromLang').value='auto';document.getElementById('toLang').value=settings.translateTo;transModal.style.display='flex';});
-document.getElementById('doTranslateBtn').addEventListener('click',async()=>{const orig=document.getElementById('origText').value;const to=document.getElementById('toLang').value;document.getElementById('transText').value='Translating...';const tr=await translateText(orig,to);document.getElementById('transText').value=tr;});
-document.getElementById('speakTransBtn').addEventListener('click',()=>{const txt=document.getElementById('transText').value;const to=document.getElementById('toLang').value;if(txt)speakClear(txt,to);});
-document.getElementById('saveTransBtn').addEventListener('click',()=>{const txt=document.getElementById('transText').value;if(!txt)return;const lang=LANGS.find(l=>l.code===document.getElementById('toLang').value);notes.unshift({id:newNoteId(),title:'Translated to '+lang.name,text:txt,date:new Date().toLocaleString(),lang:lang.name,code:lang.code,flag:lang.flag,ts:Date.now(),subs:[],highlights:[],folder:currentFolder,subject:currentSubject,pinned:false,archived:false,edited:false,editedAt:null});saveAll();render();transModal.style.display='none';});
-fillLangSelects(); applySettings(); setEmptyState(); render();
-if(lastSyncAt){ setSyncStatus(lastSyncLabel, true); } else { setSyncStatus('Syncing...', false); }
-setInterval(()=>{ refreshSyncTime(); }, 30000);
-pullNotesFromServer();
-window.addEventListener('online', ()=>{ pullNotesFromServer(); });
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pullNotesFromServer(); });
-setTimeout(updateBackToTop, 500);
+import os
+import json
+import hashlib
+from datetime import datetime, timedelta
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+
+app = Flask(__name__)
+CORS(app, resources={r"/*": {"origins": "*"}})
+
+GROQ_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+SECRET = os.environ.get("SECRET_KEY", "kratenote-secret-2025-super")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+client = None
+if GROQ_KEY:
+    try:
+        from groq import Groq
+        client = Groq(api_key=GROQ_KEY)
+        print(f"Groq client ready, key len {len(GROQ_KEY)}")
+    except Exception as e:
+        print(f"Groq init error: {e}")
+
+db = None
+if DATABASE_URL:
+    try:
+        import psycopg2
+        import psycopg2.extras
+        db = psycopg2.connect(DATABASE_URL, sslmode='require')
+        db.autocommit = True
+        with db.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    email TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    pw TEXT NOT NULL,
+                    created TEXT NOT NULL
+                )
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS notes (
+                    email TEXT NOT NULL,
+                    note_id TEXT NOT NULL,
+                    title TEXT,
+                    text TEXT,
+                    date TEXT,
+                    lang TEXT,
+                    code TEXT,
+                    flag TEXT,
+                    folder TEXT,
+                    subject TEXT,
+                    pinned BOOLEAN DEFAULT FALSE,
+                    archived BOOLEAN DEFAULT FALSE,
+                    edited BOOLEAN DEFAULT FALSE,
+                    edited_at BIGINT DEFAULT 0,
+                    subs JSONB DEFAULT '[]'::jsonb,
+                    highlights JSONB DEFAULT '[]'::jsonb,
+                    ts BIGINT DEFAULT 0,
+                    updated_at TEXT,
+                    PRIMARY KEY (email, note_id)
+                )
+            """)
+            # Migrations for old tables
+            cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE")
+            cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE")
+            cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS edited_at BIGINT DEFAULT 0")
+        print("Neon connected - users + notes tables ready")
+    except Exception as e:
+        print(f"Neon failed: {e}")
+        db = None
+else:
+    print("WARNING: No DATABASE_URL set!")
+
+def load_users():
+    if db:
+        try:
+            with db.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute("SELECT email, name, pw, created FROM users")
+                rows = cur.fetchall()
+                return {r['email']: {"name": r['name'], "email": r['email'], "pw": r['pw'], "created": r['created']} for r in rows}
+        except Exception as e:
+            print(f"DB load error: {e}")
+    return {}
+
+def save_user(email, name, pw_hash):
+    if db:
+        with db.cursor() as cur:
+            cur.execute(
+                "INSERT INTO users (email, name, pw, created) VALUES (%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING",
+                (email, name, pw_hash, datetime.now().isoformat())
+            )
+        return True
+    return False
+
+def delete_user(email):
+    if not db:
+        return False
+    try:
+        with db.cursor() as cur:
+            cur.execute("DELETE FROM users WHERE email = %s", (email,))
+            return cur.rowcount > 0
+    except Exception as e:
+        print(f"DB delete error: {e}")
+        return False
+
+def delete_user_notes(email):
+    if not db:
+        return
+    try:
+        with db.cursor() as cur:
+            cur.execute("DELETE FROM notes WHERE email = %s", (email,))
+    except Exception as e:
+        print(f"DB delete notes error: {e}")
+
+def load_notes_for(email):
+    if not db:
+        return []
+    try:
+        with db.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT note_id, title, text, date, lang, code, flag, folder, subject, pinned, archived, edited, edited_at, subs, highlights, ts FROM notes WHERE email=%s ORDER BY ts DESC", (email,))
+            rows = cur.fetchall()
+            out=[]
+            for r in rows:
+                subs = r['subs']
+                if isinstance(subs, str):
+                    try: subs=json.loads(subs)
+                    except: subs=[]
+                hl = r['highlights']
+                if isinstance(hl, str):
+                    try: hl=json.loads(hl)
+                    except: hl=[]
+                # Clean old "(edited)" wey dey inside date before
+                raw_date = (r['date'] or "").replace(" (edited)", "").replace("(edited)", "").strip()
+                is_edited = bool(r.get('edited', False) if isinstance(r, dict) else False)
+                # If old note get "(edited)" for date, treat am as edited
+                if "(edited)" in (r['date'] or ""):
+                    is_edited = True
+                edited_at = 0
+                try:
+                    edited_at = int(r.get('edited_at', 0) or 0) if isinstance(r, dict) else 0
+                except:
+                    edited_at = 0
+                if is_edited and not edited_at:
+                    edited_at = int(r['ts'] or 0)
+                out.append({
+                    "id": r['note_id'], "title": r['title'] or "", "text": r['text'] or "",
+                    "date": raw_date, "lang": r['lang'] or "", "code": r['code'] or "",
+                    "flag": r['flag'] or "🇬🇧", "folder": r['folder'] or "General",
+                    "subject": r['subject'] or "General", "pinned": bool(r['pinned']),
+                    "archived": bool(r.get('archived', False) if isinstance(r, dict) else False),
+                    "edited": is_edited, "editedAt": edited_at,
+                    "subs": subs or [], "highlights": hl or [], "ts": r['ts'] or 0
+                })
+            return out
+    except Exception as e:
+        print(f"DB load notes error: {e}")
+        return []
+
+def save_notes_for(email, notes_list):
+    if not db:
+        return False
+    try:
+        with db.cursor() as cur:
+            cur.execute("DELETE FROM notes WHERE email=%s", (email,))
+            for n in notes_list:
+                clean_date = str(n.get("date","") or "").replace(" (edited)", "").replace("(edited)", "").strip()
+                is_edited = bool(n.get("edited", False))
+                # Fallback: if date get (edited) text, mark edited
+                if "(edited)" in str(n.get("date","") or ""):
+                    is_edited = True
+                edited_at = int(n.get("editedAt", 0) or n.get("edited_at", 0) or 0)
+                if is_edited and not edited_at:
+                    edited_at = int(n.get("ts", 0) or 0)
+                cur.execute(
+                    """INSERT INTO notes (email, note_id, title, text, date, lang, code, flag, folder, subject, pinned, archived, edited, edited_at, subs, highlights, ts, updated_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (email, str(n.get("id") or n.get("note_id") or hashlib.sha256(f"{email}{n.get('title','')}{n.get('ts',0)}".encode()).hexdigest()[:16]),
+                     n.get("title",""), n.get("text",""), clean_date, n.get("lang",""), n.get("code",""),
+                     n.get("flag","🇬🇧"), n.get("folder","General"), n.get("subject","General"),
+                     bool(n.get("pinned", False)), bool(n.get("archived", False)),
+                     is_edited, edited_at,
+                     json.dumps(n.get("subs",[]) or []), json.dumps(n.get("highlights",[]) or []),
+                     int(n.get("ts",0) or 0), datetime.now().isoformat())
+                )
+        return True
+    except Exception as e:
+        print(f"DB save notes error: {e}")
+        return False
+
+def get_email_from_token():
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return None, "No token"
+    token = auth.replace("Bearer ", "")
+    try:
+        import jwt
+        decoded = jwt.decode(token, SECRET, algorithms=["HS256"])
+        return decoded.get("email","").lower().strip(), None
+    except Exception as e:
+        return None, str(e)
+
+def hash_pw(pw):
+    return hashlib.sha256(pw.encode()).hexdigest()
+
+@app.route("/", methods=["GET"])
+def home():
+    return jsonify({
+        "status": "KrateNote Online V9 - Neon",
+        "groq_ready": client is not None,
+        "key_exists": bool(GROQ_KEY),
+        "key_len": len(GROQ_KEY),
+        "translate": True,
+        "auth": True,
+        "model": "openai/gpt-oss-20b + dictionary",
+        "db": "neon-postgres" if db else "NOT CONNECTED - CHECK DATABASE_URL",
+        "users_count": len(load_users())
+    })
+
+@app.route("/register", methods=["POST", "OPTIONS"])
+def register():
+    if request.method == "OPTIONS":
+        return "", 200
+    data = request.get_json() or {}
+    email = data.get("email","").lower().strip()
+    name = data.get("name","").strip()
+    password = data.get("password","")
+    if not email or "@" not in email:
+        return jsonify({"error": "Valid email required"}), 400
+    if not name:
+        return jsonify({"error": "Name required"}), 400
+    if not password or len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters"}), 400
+    users = load_users()
+    if email in users:
+        return jsonify({"error": "Email already registered. Please login"}), 400
+    save_user(email, name, hash_pw(password))
+    print(f"New user registered: {email}")
+    return jsonify({"message": "Account created! Please login", "email": email})
+
+@app.route("/login", methods=["POST", "OPTIONS"])
+def login():
+    if request.method == "OPTIONS":
+        return "", 200
+    data = request.get_json() or {}
+    email = data.get("email","").lower().strip()
+    password = data.get("password","")
+    if not email or not password:
+        return jsonify({"error": "Email and password required"}), 400
+    users = load_users()
+    if email not in users:
+        return jsonify({"error": "Account not found. Please register"}), 401
+    if users[email]["pw"] != hash_pw(password):
+        return jsonify({"error": "Invalid password"}), 401
+    try:
+        import jwt
+        payload = {"email": email, "name": users[email]["name"], "exp": datetime.utcnow() + timedelta(days=7)}
+        token = jwt.encode(payload, SECRET, algorithm="HS256")
+    except ImportError:
+        token = hashlib.sha256(f"{email}{SECRET}{datetime.now()}".encode()).hexdigest()
+    print(f"User login: {email}")
+    return jsonify({"token": token, "name": users[email]["name"], "email": email, "message": "Login successful"})
+
+@app.route("/me", methods=["GET", "OPTIONS"])
+def me():
+    if request.method == "OPTIONS":
+        return "", 200
+    email, err = get_email_from_token()
+    if not email:
+        return jsonify({"error": "Invalid token", "details": err}), 401
+    users = load_users()
+    if email not in users:
+        return jsonify({"error": "Account deleted"}), 401
+    return jsonify({"email": email, "name": users[email]["name"]})
+
+# ===== NOTES SYNC =====
+@app.route("/notes", methods=["GET", "POST", "OPTIONS"])
+def notes_sync():
+    if request.method == "OPTIONS":
+        return "", 200
+    email, err = get_email_from_token()
+    if not email:
+        return jsonify({"error": "Invalid token", "details": err}), 401
+    if request.method == "GET":
+        return jsonify({"notes": load_notes_for(email), "email": email})
+    # POST - replace all notes for this user with list from phone
+    data = request.get_json(silent=True) or {}
+    incoming = data.get("notes", [])
+    if not isinstance(incoming, list):
+        return jsonify({"error": "notes must be a list"}), 400
+    ok = save_notes_for(email, incoming)
+    if not ok:
+        return jsonify({"error": "Could not save notes"}), 500
+    return jsonify({"message": "Notes synced", "count": len(incoming)})
+
+@app.route("/delete-account", methods=["DELETE", "OPTIONS"])
+def delete_account():
+    if request.method == "OPTIONS":
+        return "", 200
+    email, err = get_email_from_token()
+    if not email:
+        return jsonify({"error": "Invalid or expired token", "details": err}), 401
+    data = request.get_json(silent=True) or {}
+    req_email = data.get("email", "").lower().strip() or email
+    if req_email != email:
+        return jsonify({"error": "You can only delete your own account"}), 403
+    if not db:
+        return jsonify({"error": "Database not connected"}), 500
+    delete_user_notes(req_email)
+    deleted = delete_user(req_email)
+    print(f"User deleted account: {req_email}")
+    return jsonify({"message": "Account deleted successfully", "email": req_email, "deleted": True})
+
+@app.route("/transcribe", methods=["POST", "OPTIONS"])
+def transcribe():
+    if request.method == "OPTIONS":
+        return "", 200
+    if not client:
+        return jsonify({"error": "Groq client not ready"}), 500
+    if 'file' not in request.files:
+        return jsonify({"error": "No file"}), 400
+    file = request.files['file']
+    try:
+        transcription = client.audio.transcriptions.create(
+            file=(file.filename, file.read()),
+            model="whisper-large-v3",
+            response_format="verbose_json",
+            temperature=0.0
+        )
+        return jsonify({"text": transcription.text, "language": getattr(transcription, 'language', 'en')})
+    except Exception as e:
+        print(f"Transcribe error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/translate", methods=["POST", "OPTIONS"])
+def translate():
+    if request.method == "OPTIONS":
+        return "", 200
+    if not client:
+        return jsonify({"error": "Groq not ready"}), 500
+    data = request.get_json() or {}
+    text = data.get("text", "").strip()
+    to_code = data.get("to", "en")
+    if not text:
+        return jsonify({"error": "No text"}), 400
+    if to_code == "ibb":
+        system_prompt = """You are an expert Ibibio translator from Akwa Ibom State, Nigeria. You MUST translate to Ibibio, not English. Ibibio vocabulary - USE THESE WORDS: Hello = Mmesiere, Students = Nditɔ̃ / Nditɔ, How are you? = Nte idem fo? / Sosongo idem?, How are you all doing? = Nte idem mfo?, I hope = Mmenyeneke, You are good = Afo esongo / Afo asongo, Welcome = Eka abo / Sosongo, Today = Mfin, Today's class = Ufok nwed mfin, Class = Ufok nwed, Let's = Yak, Make it = Ya nam, Lively = Idara / Ufok idara, Lovely = Nnanga / Usung. Only return translation, no explanation."""
+    elif to_code == "efi":
+        system_prompt = """You are an expert Efik translator from Cross River State, Nigeria. Translate to Efik language. Efik vocabulary: Hello = Emem / Mesiere, Students = Nditɔ, How are you = Kam idem fo?, How are you all doing = Kam idem mfo?, Welcome = Sosongho / Ekaabo, Today = Mfin, Class = Ufok nwed. Only return translation."""
+    elif to_code == "pcm":
+        system_prompt = "You are a Nigerian Pidgin translator. Translate to Nigerian Pidgin. Use Una, Dey, How una dey, Wetin, Na, For, etc. Only return translation."
+    else:
+        names = {"en":"English","ha":"Hausa","yo":"Yoruba","ig":"Igbo","fr":"French","es":"Spanish","de":"German","pt":"Portuguese","it":"Italian","nl":"Dutch","ar":"Arabic","zh":"Chinese","ja":"Japanese","ko":"Korean","ru":"Russian","hi":"Hindi","sw":"Swahili","zu":"Zulu","am":"Amharic","tr":"Turkish","el":"Greek","he":"Hebrew","sv":"Swedish","no":"Norwegian","pl":"Polish","id":"Indonesian","th":"Thai"}
+        target = names.get(to_code, to_code)
+        system_prompt = f"You are a professional translator. Translate to {target}. Only return translation, no explanation."
+    try:
+        comp = client.chat.completions.create(model="openai/gpt-oss-20b", messages=[{"role":"system","content": system_prompt},{"role":"user","content": text}], temperature=0.7, max_tokens=1200)
+        translated = comp.choices[0].message.content.strip()
+        if to_code in ["ibb","efi"] and ("cannot" in translated.lower() or "sorry" in translated.lower() or len(translated) < 5):
+            comp = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role":"system","content": system_prompt},{"role":"user","content": text}], temperature=0.8, max_tokens=1200)
+            translated = comp.choices[0].message.content.strip()
+        return jsonify({"translated": translated, "to": to_code})
+    except Exception as e:
+        print(f"Translate error: {e}")
+        try:
+            comp = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role":"system","content": system_prompt},{"role":"user","content": text}], temperature=0.7, max_tokens=1200)
+            return jsonify({"translated": comp.choices[0].message.content.strip(), "to": to_code})
+        except Exception as e2:
+            return jsonify({"error": str(e2)}), 500
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
