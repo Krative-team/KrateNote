@@ -22,13 +22,17 @@ if GROQ_KEY:
         print(f"Groq init error: {e}")
 
 db = None
-if DATABASE_URL:
+
+def connect_db():
+    if not DATABASE_URL:
+        print("WARNING: No DATABASE_URL set!")
+        return None
     try:
         import psycopg2
         import psycopg2.extras
-        db = psycopg2.connect(DATABASE_URL, sslmode='require')
-        db.autocommit = True
-        with db.cursor() as cur:
+        conn = psycopg2.connect(DATABASE_URL, sslmode='require')
+        conn.autocommit = True
+        with conn.cursor() as cur:
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS users (
                     email TEXT PRIMARY KEY,
@@ -60,43 +64,70 @@ if DATABASE_URL:
                     PRIMARY KEY (email, note_id)
                 )
             """)
-            # Migrations for old tables
             cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE")
             cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE")
             cur.execute("ALTER TABLE notes ADD COLUMN IF NOT EXISTS edited_at BIGINT DEFAULT 0")
         print("Neon connected - users + notes tables ready")
+        return conn
     except Exception as e:
         print(f"Neon failed: {e}")
-        db = None
-else:
-    print("WARNING: No DATABASE_URL set!")
+        return None
+
+def get_db():
+    global db
+    try:
+        if db is None or db.closed != 0:
+            db = connect_db()
+        else:
+            with db.cursor() as cur:
+                cur.execute("SELECT 1")
+    except Exception:
+        try:
+            db = connect_db()
+        except Exception as e:
+            print(f"Reconnect failed: {e}")
+            db = None
+    return db
+
+db = connect_db()
 
 def load_users():
-    if db:
+    conn = get_db()
+    if conn:
         try:
-            with db.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            import psycopg2.extras
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 cur.execute("SELECT email, name, pw, created FROM users")
                 rows = cur.fetchall()
                 return {r['email']: {"name": r['name'], "email": r['email'], "pw": r['pw'], "created": r['created']} for r in rows}
         except Exception as e:
             print(f"DB load error: {e}")
+            global db
+            db = None
     return {}
 
 def save_user(email, name, pw_hash):
-    if db:
-        with db.cursor() as cur:
-            cur.execute(
-                "INSERT INTO users (email, name, pw, created) VALUES (%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING",
-                (email, name, pw_hash, datetime.now().isoformat())
-            )
-        return True
+    conn = get_db()
+    if conn:
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO users (email, name, pw, created) VALUES (%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING",
+                    (email, name, pw_hash, datetime.now().isoformat())
+                )
+            return True
+        except Exception as e:
+            print(f"Save user error: {e}")
+            global db
+            db = None
     return False
 
 def delete_user(email):
-    if not db:
+    conn = get_db()
+    if not conn:
         return False
     try:
-        with db.cursor() as cur:
+        with conn.cursor() as cur:
             cur.execute("DELETE FROM users WHERE email = %s", (email,))
             return cur.rowcount > 0
     except Exception as e:
@@ -104,19 +135,22 @@ def delete_user(email):
         return False
 
 def delete_user_notes(email):
-    if not db:
+    conn = get_db()
+    if not conn:
         return
     try:
-        with db.cursor() as cur:
+        with conn.cursor() as cur:
             cur.execute("DELETE FROM notes WHERE email = %s", (email,))
     except Exception as e:
         print(f"DB delete notes error: {e}")
 
 def load_notes_for(email):
-    if not db:
+    conn = get_db()
+    if not conn:
         return []
     try:
-        with db.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        import psycopg2.extras
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("SELECT note_id, title, text, date, lang, code, flag, folder, subject, pinned, archived, edited, edited_at, subs, highlights, ts FROM notes WHERE email=%s ORDER BY ts DESC", (email,))
             rows = cur.fetchall()
             out=[]
@@ -129,10 +163,8 @@ def load_notes_for(email):
                 if isinstance(hl, str):
                     try: hl=json.loads(hl)
                     except: hl=[]
-                # Clean old "(edited)" wey dey inside date before
                 raw_date = (r['date'] or "").replace(" (edited)", "").replace("(edited)", "").strip()
                 is_edited = bool(r.get('edited', False) if isinstance(r, dict) else False)
-                # If old note get "(edited)" for date, treat am as edited
                 if "(edited)" in (r['date'] or ""):
                     is_edited = True
                 edited_at = 0
@@ -157,15 +189,15 @@ def load_notes_for(email):
         return []
 
 def save_notes_for(email, notes_list):
-    if not db:
+    conn = get_db()
+    if not conn:
         return False
     try:
-        with db.cursor() as cur:
+        with conn.cursor() as cur:
             cur.execute("DELETE FROM notes WHERE email=%s", (email,))
             for n in notes_list:
                 clean_date = str(n.get("date","") or "").replace(" (edited)", "").replace("(edited)", "").strip()
                 is_edited = bool(n.get("edited", False))
-                # Fallback: if date get (edited) text, mark edited
                 if "(edited)" in str(n.get("date","") or ""):
                     is_edited = True
                 edited_at = int(n.get("editedAt", 0) or n.get("edited_at", 0) or 0)
@@ -212,7 +244,7 @@ def home():
         "translate": True,
         "auth": True,
         "model": "openai/gpt-oss-20b + dictionary",
-        "db": "neon-postgres" if db else "NOT CONNECTED - CHECK DATABASE_URL",
+        "db": "neon-postgres" if get_db() else "NOT CONNECTED - CHECK DATABASE_URL",
         "users_count": len(load_users())
     })
 
@@ -230,10 +262,14 @@ def register():
         return jsonify({"error": "Name required"}), 400
     if not password or len(password) < 6:
         return jsonify({"error": "Password must be at least 6 characters"}), 400
+    if not get_db():
+        return jsonify({"error": "Database not connected. Try again in a minute."}), 500
     users = load_users()
     if email in users:
         return jsonify({"error": "Email already registered. Please login"}), 400
-    save_user(email, name, hash_pw(password))
+    ok = save_user(email, name, hash_pw(password))
+    if not ok:
+        return jsonify({"error": "Could not save account. Database error."}), 500
     print(f"New user registered: {email}")
     return jsonify({"message": "Account created! Please login", "email": email})
 
@@ -272,7 +308,6 @@ def me():
         return jsonify({"error": "Account deleted"}), 401
     return jsonify({"email": email, "name": users[email]["name"]})
 
-# ===== NOTES SYNC =====
 @app.route("/notes", methods=["GET", "POST", "OPTIONS"])
 def notes_sync():
     if request.method == "OPTIONS":
@@ -282,7 +317,6 @@ def notes_sync():
         return jsonify({"error": "Invalid token", "details": err}), 401
     if request.method == "GET":
         return jsonify({"notes": load_notes_for(email), "email": email})
-    # POST - replace all notes for this user with list from phone
     data = request.get_json(silent=True) or {}
     incoming = data.get("notes", [])
     if not isinstance(incoming, list):
@@ -303,7 +337,7 @@ def delete_account():
     req_email = data.get("email", "").lower().strip() or email
     if req_email != email:
         return jsonify({"error": "You can only delete your own account"}), 403
-    if not db:
+    if not get_db():
         return jsonify({"error": "Database not connected"}), 500
     delete_user_notes(req_email)
     deleted = delete_user(req_email)
